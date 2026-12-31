@@ -34,7 +34,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 table{border-collapse:collapse;min-width:40rem;width:100%;table-layout:fixed;font-size:.75rem}
 th,td{border:1px solid var(--linha);padding:.3rem;vertical-align:top;background:var(--cartao);overflow-wrap:anywhere}
 th:first-child{width:3.5rem}
-td{border-top:5px solid var(--cor,var(--linha))}
+.item{display:block;border-left:5px solid var(--cor);padding-left:.3rem;margin:.15rem 0;text-align:left}
+button[aria-pressed="true"]{border:3px solid var(--texto);font-weight:700}
 .acoes{display:flex;gap:.5rem;margin-top:.6rem;flex-wrap:wrap}
 .acoes button{padding:0 1rem}
 </style>
@@ -59,8 +60,8 @@ td{border-top:5px solid var(--cor,var(--linha))}
   <div id="categorias"></div>
   <div id="itens"></div>
   <div class="acoes">
-    <button id="apagar">Deixar vazio</button>
-    <button id="fechar">Fechar</button>
+    <button id="apagar">Limpar horário</button>
+    <button id="fechar">Concluir</button>
   </div>
 </dialog>
 
@@ -69,13 +70,13 @@ td{border-top:5px solid var(--cor,var(--linha))}
 const DIAS = ["Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"];
 const HORARIOS = ["7:00","10:00","12:00","15:00","18:00","20:00","22:00"];
 const CATEGORIAS = [
-  {nome:"Alimentação, nutrição e saúde", cor:"#e08a1e", atividades:["Café da manhã","Lanche","Almoço","Jantar","Ceia","Desjejum"]},
-  {nome:"Exercício, meditação e saúde",  cor:"#2f9e5b", atividades:["Caminhada","Musculação","Alongamento","Meditação","Consulta","Oração"]},
-  {nome:"Secretaria", cor:"#7a5cc7", atividades:["Administração","Financeiro","E-mails","SEI","Proa","Equipes","Planejamento","Contatos"]},
-  {nome:"JRF", cor:"#2b78c5", atividades:["Contatos","Encaminhamentos","Pagamentos","Financeiro","Lançamentos","Planejamento","Controle","Conformidade","Gestão","Projetos","Registros"]},
-  {nome:"Pessoal", cor:"#c2478b", atividades:["Projetos","Planejamento","Patrimônio","Finanças","Família","Finanças"]},
-  {nome:"Arte Estudo", cor:"#d2483f", atividades:["Estudo","Curso on-line","Música","Desenho","Artigos","Escrita"]},
-  {nome:"Leitura Lazer", cor:"#14999a", atividades:["Leitura","Filme","Foto","Passeio","Descanso"]}
+  {nome:"Alimentação, nutrição e saúde", cor:"#e08a1e", atividades:["Café da manhã","Lanche","Almoço","Jantar","Beber água","Preparar refeições"]},
+  {nome:"Exercício, meditação e saúde",  cor:"#2f9e5b", atividades:["Caminhada","Musculação","Alongamento","Meditação","Consulta","Dormir"]},
+  {nome:"Laboral 1", cor:"#2b78c5", atividades:["Trabalho de campo","Contatos","Manejo","Vistoria"]},
+  {nome:"Laboral 2", cor:"#7a5cc7", atividades:["Administração","Projetos","Financeiro","E-mails"]},
+  {nome:"Laboral 3", cor:"#c2478b", atividades:["Reunião","Projetos","Planejamento"]},
+  {nome:"Arte, estudo",   cor:"#d2483f", atividades:["Estudar","Artigos","Curso on-line","Música","Desenho"]},
+  {nome:"Leitura, lazer", cor:"#14999a", atividades:["Leitura","Filme","Família","Passeio","Descanso"]}
 ];
 
 // Itens dentro de uma atividade. Para outra, crie uma nova linha: "Almoço": ["Arroz","Feijão"],
@@ -105,8 +106,16 @@ function criar(tag, texto, pai) {
   pai.appendChild(item);
   return item;
 }
-// devolve a atividade salva num dia e horário (ou nada)
-function buscar(dia, hora) { return plano[dia + "-" + hora]; }
+// devolve a LISTA de atividades de um dia e horário (aceita marcações antigas)
+function buscar(dia, hora) { return [].concat(plano[dia + "-" + hora] || []); }
+// escreve cada atividade em uma linha, com a cor da categoria
+function listar(lista, pai) {
+  [...lista].sort((x, y) => x.c - y.c).forEach(item => {
+    const linha = criar("span", CATEGORIAS[item.c].nome.split(",")[0] + " - " + rotulo(item), pai);
+    linha.className = "item";
+    linha.style.setProperty("--cor", CATEGORIAS[item.c].cor);
+  });
+}
 
 // 4) DESENHAR A TELA
 function desenhar() {
@@ -120,12 +129,12 @@ function desenhar() {
 
   el("horarios").innerHTML = "";
   HORARIOS.forEach(hora => {
-    const item = buscar(diaAtual, hora);
+    const lista = buscar(diaAtual, hora);
     const b = criar("button", "", el("horarios"));
     b.className = "horario";
     criar("b", hora, b);
-    const texto = criar("span", item ? rotulo(item) : "Tocar para escolher", b);
-    if (item) b.style.setProperty("--cor", CATEGORIAS[item.c].cor);
+    const texto = criar("span", lista.length ? "" : "Tocar para escolher", b);
+    if (lista.length) listar(lista, texto);
     else texto.className = "vazio";
     b.onclick = () => abrir(hora);
   });
@@ -139,9 +148,7 @@ function desenhar() {
     const linha = criar("tr", "", tabela);
     criar("th", hora, linha);
     DIAS.forEach((d, i) => {
-      const item = buscar(i, hora);
-      const celula = criar("td", item ? rotulo(item) : "", linha);
-      if (item) celula.style.setProperty("--cor", CATEGORIAS[item.c].cor);
+      listar(buscar(i, hora), criar("td", "", linha));
     });
   });
 }
@@ -152,12 +159,29 @@ function abrir(hora) {
   el("tituloJanela").textContent = DIAS[diaAtual] + ", " + hora;
   el("categorias").hidden = false;
   el("itens").hidden = true;
+  marcarBotoes();
   el("janela").showModal();
 }
-// segunda tela: marcar um ou vários itens e salvar
+// procura uma atividade já marcada no horário aberto
+const achar = (c, a) => buscar(diaAtual, horarioAtual).find(x => x.c === c && x.a === a);
+// grava (ou remove, se novo for null) sem apagar as outras atividades
+function gravar(c, a, novo) {
+  const chave = diaAtual + "-" + horarioAtual;
+  const lista = buscar(diaAtual, horarioAtual).filter(x => !(x.c === c && x.a === a));
+  if (novo) lista.push(novo);
+  if (lista.length) plano[chave] = lista; else delete plano[chave];
+  salvar();
+  marcarBotoes();
+}
+// destaca os botões já escolhidos
+function marcarBotoes() {
+  el("categorias").querySelectorAll("button").forEach(b =>
+    b.setAttribute("aria-pressed", Boolean(achar(Number(b.dataset.c), b.dataset.a))));
+}
+// segunda tela: marcar os itens de uma atividade
 function mostrarItens(c, a) {
-  const antes = buscar(diaAtual, horarioAtual);
-  const marcados = new Set(antes && antes.a === a ? antes.itens : []);
+  const antes = achar(c, a);
+  const marcados = new Set(antes ? antes.itens : []);
   const area = el("itens");
   area.innerHTML = "";
   el("categorias").hidden = true;
@@ -166,23 +190,20 @@ function mostrarItens(c, a) {
   const opcoes = criar("div", "", area);
   opcoes.className = "opcoes";
   ITENS[a].forEach(nome => {
-    const b = criar("button", "", opcoes);
-    const pintar = () => {
-      b.textContent = (marcados.has(nome) ? "✓ " : "") + nome;
-      b.setAttribute("aria-pressed", marcados.has(nome));
-    };
+    const b = criar("button", nome, opcoes);
+    const pintar = () => b.setAttribute("aria-pressed", marcados.has(nome));
     b.onclick = () => { marcados.has(nome) ? marcados.delete(nome) : marcados.add(nome); pintar(); };
     pintar();
   });
-  const ok = criar("button", "Salvar", criar("div", "", area));
-  ok.parentNode.className = "acoes";
-  ok.onclick = () => escolher({c:c, a:a, itens:[...marcados]});
-}
-function escolher(valor) {
-  const chave = diaAtual + "-" + horarioAtual;
-  if (valor) plano[chave] = valor; else delete plano[chave];
-  el("janela").close();
-  salvar();
+  const acoes = criar("div", "", area);
+  acoes.className = "acoes";
+  const voltar = novo => {
+    gravar(c, a, novo);
+    area.hidden = true;
+    el("categorias").hidden = false;
+  };
+  criar("button", "Salvar", acoes).onclick = () => voltar({c:c, a:a, itens:[...marcados]});
+  criar("button", "Remover", acoes).onclick = () => voltar(null);
 }
 CATEGORIAS.forEach((cat, c) => {
   const bloco = criar("div", "", el("categorias"));
@@ -191,9 +212,14 @@ CATEGORIAS.forEach((cat, c) => {
   criar("h3", cat.nome, bloco);
   const opcoes = criar("div", "", bloco);
   opcoes.className = "opcoes";
-  cat.atividades.forEach(a => criar("button", a, opcoes).onclick = () => ITENS[a] ? mostrarItens(c, a) : escolher({c:c, a:a}));
+  cat.atividades.forEach(a => {
+    const b = criar("button", a, opcoes);
+    b.dataset.c = c;
+    b.dataset.a = a;
+    b.onclick = () => ITENS[a] ? mostrarItens(c, a) : gravar(c, a, achar(c, a) ? null : {c:c, a:a});
+  });
 });
-el("apagar").onclick = () => escolher(null);
+el("apagar").onclick = () => { delete plano[diaAtual + "-" + horarioAtual]; salvar(); el("janela").close(); };
 el("fechar").onclick = () => el("janela").close();
 
 // 6) BOTÕES DO DIA (pedem um segundo toque para confirmar)
@@ -214,9 +240,9 @@ function confirmar(botao, acao) {
 }
 confirmar(el("copiar"), () => {
   HORARIOS.forEach(hora => {
-    const item = buscar(diaAtual, hora);
+    const lista = buscar(diaAtual, hora);
     DIAS.forEach((d, i) => {
-      if (item) plano[i + "-" + hora] = item; else delete plano[i + "-" + hora];
+      if (lista.length) plano[i + "-" + hora] = lista; else delete plano[i + "-" + hora];
     });
   });
 });
