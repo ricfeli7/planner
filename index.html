@@ -57,6 +57,7 @@ td{border-top:5px solid var(--cor,var(--linha))}
 <dialog id="janela">
   <h2 id="tituloJanela" style="margin-top:0"></h2>
   <div id="categorias"></div>
+  <div id="itens"></div>
   <div class="acoes">
     <button id="apagar">Deixar vazio</button>
     <button id="fechar">Fechar</button>
@@ -76,6 +77,13 @@ const CATEGORIAS = [
   {nome:"Arte, estudo",   cor:"#d2483f", atividades:["Estudar","Curso on-line","Música","Desenho"]},
   {nome:"Leitura, lazer", cor:"#14999a", atividades:["Leitura","Filme","Família","Passeio","Descanso"]}
 ];
+
+// Itens dentro de uma atividade. Para outra, crie uma nova linha: "Almoço": ["Arroz","Feijão"],
+const ITENS = {
+  "Café da manhã": ["Torrada","Ovo frito","Café com leite","Café","Fruta","Iogurte","Sanduíche"]
+};
+// texto mostrado na tela: atividade + itens marcados
+const rotulo = item => item.itens && item.itens.length ? item.a + ": " + item.itens.join(", ") : item.a;
 
 // 2) MEMÓRIA: o plano fica salvo neste aparelho
 let plano = {};           // exemplo: plano["0-7:00"] = {c:0, a:"Café da manhã"}
@@ -116,7 +124,7 @@ function desenhar() {
     const b = criar("button", "", el("horarios"));
     b.className = "horario";
     criar("b", hora, b);
-    const texto = criar("span", item ? item.a : "Tocar para escolher", b);
+    const texto = criar("span", item ? rotulo(item) : "Tocar para escolher", b);
     if (item) b.style.setProperty("--cor", CATEGORIAS[item.c].cor);
     else texto.className = "vazio";
     b.onclick = () => abrir(hora);
@@ -132,7 +140,7 @@ function desenhar() {
     criar("th", hora, linha);
     DIAS.forEach((d, i) => {
       const item = buscar(i, hora);
-      const celula = criar("td", item ? item.a : "", linha);
+      const celula = criar("td", item ? rotulo(item) : "", linha);
       if (item) celula.style.setProperty("--cor", CATEGORIAS[item.c].cor);
     });
   });
@@ -142,7 +150,33 @@ function desenhar() {
 function abrir(hora) {
   horarioAtual = hora;
   el("tituloJanela").textContent = DIAS[diaAtual] + ", " + hora;
+  el("categorias").hidden = false;
+  el("itens").hidden = true;
   el("janela").showModal();
+}
+// segunda tela: marcar um ou vários itens e salvar
+function mostrarItens(c, a) {
+  const antes = buscar(diaAtual, horarioAtual);
+  const marcados = new Set(antes && antes.a === a ? antes.itens : []);
+  const area = el("itens");
+  area.innerHTML = "";
+  el("categorias").hidden = true;
+  area.hidden = false;
+  criar("h3", a, area);
+  const opcoes = criar("div", "", area);
+  opcoes.className = "opcoes";
+  ITENS[a].forEach(nome => {
+    const b = criar("button", "", opcoes);
+    const pintar = () => {
+      b.textContent = (marcados.has(nome) ? "✓ " : "") + nome;
+      b.setAttribute("aria-pressed", marcados.has(nome));
+    };
+    b.onclick = () => { marcados.has(nome) ? marcados.delete(nome) : marcados.add(nome); pintar(); };
+    pintar();
+  });
+  const ok = criar("button", "Salvar", criar("div", "", area));
+  ok.parentNode.className = "acoes";
+  ok.onclick = () => escolher({c:c, a:a, itens:[...marcados]});
 }
 function escolher(valor) {
   const chave = diaAtual + "-" + horarioAtual;
@@ -157,7 +191,7 @@ CATEGORIAS.forEach((cat, c) => {
   criar("h3", cat.nome, bloco);
   const opcoes = criar("div", "", bloco);
   opcoes.className = "opcoes";
-  cat.atividades.forEach(a => criar("button", a, opcoes).onclick = () => escolher({c:c, a:a}));
+  cat.atividades.forEach(a => criar("button", a, opcoes).onclick = () => ITENS[a] ? mostrarItens(c, a) : escolher({c:c, a:a}));
 });
 el("apagar").onclick = () => escolher(null);
 el("fechar").onclick = () => el("janela").close();
